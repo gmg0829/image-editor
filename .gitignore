@@ -1,0 +1,13 @@
+# Rust 构建产物
+wasm-lib/target/
+src-tauri/target/
+
+# Wasm 构建产物（CI 里会重新编译，不提交二进制）
+web/wasm/
+
+# 测试 / 预览产物
+preview/
+out-*.png
+
+# 系统
+.DS_Store

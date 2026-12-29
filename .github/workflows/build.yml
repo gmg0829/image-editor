@@ -1,0 +1,66 @@
+name: 构建桌面应用
+
+on:
+  workflow_dispatch:        # 手动触发（GitHub 网页点 Run workflow）
+  push:
+    tags:
+      - 'v*'               # 打 tag（如 v0.1.0）自动触发
+
+jobs:
+  build:
+    permissions:
+      contents: write       # 用于创建 Release
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest   # Windows → .exe / .msi
+          - platform: ubuntu-22.04     # Linux → .deb / .rpm / .AppImage
+          # 如需 macOS，取消下面两行注释：
+          # - platform: macos-latest   # macOS → .app / .dmg
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Linux 系统依赖
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 添加 wasm32 编译目标
+        run: rustup target add wasm32-unknown-unknown
+
+      - name: 缓存 Rust 构建
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            ./src-tauri -> target
+            ./wasm-lib -> target
+
+      - name: 安装 wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+      # 关键：先编译 Rust → Wasm（web/wasm/ 不提交到 git，须在 CI 里生成）
+      - name: 编译 Rust → Wasm
+        run: |
+          cd wasm-lib
+          wasm-pack build --target web --out-dir ../web/wasm
+
+      - name: 构建 Tauri 桌面应用
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Wasm 图片滤镜编辑器 v__VERSION__'
+          releaseBody: '自动构建产物。下载对应平台的安装包即可。'
+          releaseDraft: true
+          prerelease: false

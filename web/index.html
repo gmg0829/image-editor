@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wasm 图片滤镜编辑器</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🎨</span>
+      <div>
+        <h1>Wasm 图片滤镜编辑器</h1>
+        <p class="tagline">Rust 编译成 WebAssembly · 全部本地处理，图片不上传</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="btn-upload" class="btn btn-primary">📁 上传图片</button>
+      <button id="btn-download" class="btn" disabled>💾 下载</button>
+      <button id="btn-reset" class="btn" disabled>🔄 重置</button>
+    </div>
+  </header>
+
+  <!-- 空状态：拖拽上传区 -->
+  <div id="dropzone" class="dropzone">
+    <div class="dz-inner">
+      <div class="dz-icon">🖼️</div>
+      <p>拖拽图片到这里，或 <span class="link" id="dz-click">点击选择</span></p>
+      <p class="dz-hint">支持 PNG / JPEG / GIF / WebP / BMP</p>
+    </div>
+    <input type="file" id="file-input" accept="image/*" hidden />
+  </div>
+
+  <!-- 编辑器主界面 -->
+  <main id="editor" class="editor" hidden>
+    <div class="panels">
+      <figure class="panel">
+        <figcaption>原始图片</figcaption>
+        <div class="img-wrap"><img id="img-original" alt="原始图片" /></div>
+        <div id="info-original" class="meta"></div>
+      </figure>
+      <figure class="panel">
+        <figcaption>当前结果 <span id="filter-label" class="filter-label"></span></figcaption>
+        <div class="img-wrap">
+          <div class="stage" id="stage">
+            <img id="img-filtered" alt="效果图" />
+            <canvas id="overlay"></canvas>
+            <div id="selection" class="selection"></div>
+          </div>
+        </div>
+        <div id="info-filtered" class="meta"></div>
+      </figure>
+    </div>
+
+    <!-- 编辑工具 -->
+    <div class="toolbar edit-tools">
+      <div class="edit-label">编辑工具</div>
+      <button class="edit-btn" data-mode="crop">✂️ 裁剪</button>
+      <button class="edit-btn" data-mode="rotate">🔄 旋转</button>
+      <button class="edit-btn" data-mode="mosaic">🕵️ 局部马赛克</button>
+      <button class="edit-btn" data-mode="brush">🖌️ 画笔</button>
+
+      <div class="edit-opts" id="rotate-opts" hidden>
+        <span>角度</span>
+        <input type="range" id="rotate-angle" min="-180" max="180" value="0" />
+        <span id="rotate-angle-value" class="opt-value">0°</span>
+        <button id="rotate-apply" class="btn btn-primary btn-sm">应用旋转</button>
+      </div>
+
+      <div class="edit-opts" id="brush-opts" hidden>
+        <span>滤镜</span>
+        <select id="brush-filter"></select>
+        <span>大小</span>
+        <input type="range" id="brush-radius" min="2" max="120" value="20" />
+        <span id="brush-radius-value" class="opt-value">20</span>
+      </div>
+
+      <button class="btn btn-sm" id="edit-cancel" hidden>取消编辑</button>
+      <div class="edit-hint" id="edit-hint"></div>
+    </div>
+
+    <!-- 滤镜 -->
+    <div class="toolbar">
+      <div id="filters" class="filters"></div>
+      <div class="slider-row" id="slider-row" hidden>
+        <span class="slider-label">强度</span>
+        <input type="range" id="intensity" min="0" max="100" value="50" />
+        <span id="intensity-value" class="slider-value">50</span>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
