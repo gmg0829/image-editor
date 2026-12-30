@@ -35,12 +35,7 @@
   <!-- 编辑器主界面 -->
   <main id="editor" class="editor" hidden>
     <div class="panels">
-      <figure class="panel">
-        <figcaption>原始图片</figcaption>
-        <div class="img-wrap"><img id="img-original" alt="原始图片" /></div>
-        <div id="info-original" class="meta"></div>
-      </figure>
-      <figure class="panel">
+      <figure class="panel panel-main">
         <figcaption>当前结果 <span id="filter-label" class="filter-label"></span></figcaption>
         <div class="img-wrap">
           <div class="stage" id="stage">
@@ -56,6 +51,11 @@
           </div>
         </div>
         <div id="info-filtered" class="meta"></div>
+      </figure>
+      <figure class="panel panel-ref">
+        <figcaption>原始图片</figcaption>
+        <div class="img-wrap"><img id="img-original" alt="原始图片" /></div>
+        <div id="info-original" class="meta"></div>
       </figure>
     </div>
 
