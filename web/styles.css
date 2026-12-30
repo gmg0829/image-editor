@@ -12,6 +12,9 @@
 
 * { box-sizing: border-box; }
 
+/* hidden 属性必须优先于任何 display 规则（否则 display:flex 会覆盖它） */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
