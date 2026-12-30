@@ -93,6 +93,53 @@ function resetZoom() {
 }
 
 // ─────────────────────────────────────────────
+// 撤销 / 重做（编辑历史栈）
+// ─────────────────────────────────────────────
+
+const history = {
+  stack: [],   // [{bytes, width, height}]
+  index: 0,
+  max: 20,     // 最多保留 20 步，避免占用过多内存
+};
+
+function pushHistory(bytes, width, height) {
+  history.stack = history.stack.slice(0, history.index + 1); // 丢弃重做分支
+  history.stack.push({ bytes, width, height });
+  if (history.stack.length > history.max) history.stack.shift();
+  history.index = history.stack.length - 1;
+  updateHistoryButtons();
+}
+
+function undo() {
+  if (history.index <= 0) return;
+  history.index--;
+  restoreFromHistory();
+}
+
+function redo() {
+  if (history.index >= history.stack.length - 1) return;
+  history.index++;
+  restoreFromHistory();
+}
+
+function restoreFromHistory() {
+  const s = history.stack[history.index];
+  state.workingBytes = s.bytes;
+  state.width = s.width;
+  state.height = s.height;
+  state.current = 'none';
+  setMode(null);
+  resetZoom();
+  render();
+  updateHistoryButtons();
+}
+
+function updateHistoryButtons() {
+  $('btn-undo').disabled = history.index <= 0;
+  $('btn-redo').disabled = history.index >= history.stack.length - 1;
+}
+
+// ─────────────────────────────────────────────
 // 渲染
 // ─────────────────────────────────────────────
 
@@ -123,6 +170,7 @@ async function commitWorking(newBytes) {
   state.width = dims.w;
   state.height = dims.h;
   state.current = 'none';
+  pushHistory(newBytes, dims.w, dims.h); // 记录历史，可撤销
   setMode(null);
   resetZoom();
   render();
@@ -333,6 +381,10 @@ async function loadFile(file) {
     $('editor').hidden = false;
     $('btn-download').disabled = false;
     $('btn-reset').disabled = false;
+    // 初始化历史栈（第一项为原图）
+    history.stack = [{ bytes, width: state.width, height: state.height }];
+    history.index = 0;
+    updateHistoryButtons();
     setMode(null);
     selectFilter('none');
     resetZoom();
@@ -524,19 +576,44 @@ async function main() {
   });
   $('zoom-reset').addEventListener('click', resetZoom);
 
-  // 重置
-  $('btn-reset').addEventListener('click', () => {
+  // 重置（回到原图，可撤销）
+  $('btn-reset').addEventListener('click', async () => {
     if (!state.originalBytes) return;
-    state.workingBytes = state.originalBytes;
     state.intensity = 50;
     $('intensity').value = 50;
     $('intensity-value').textContent = 50;
-    // 重置尺寸
-    const img = $('img-original');
-    state.width = img.naturalWidth;
-    state.height = img.naturalHeight;
-    selectFilter('none');
+    await commitWorking(state.originalBytes);
   });
+
+  // 撤销 / 重做
+  $('btn-undo').addEventListener('click', undo);
+  $('btn-redo').addEventListener('click', redo);
+
+  // 快捷键 + 灯箱关闭
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('lightbox').hidden) {
+      $('lightbox').hidden = true;
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+      } else if (k === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    }
+  });
+
+  // 原图点击放大预览
+  $('img-original').addEventListener('click', () => {
+    if (!state.originalUrl) return;
+    $('lightbox-img').src = state.originalUrl;
+    $('lightbox').hidden = false;
+  });
+  $('lightbox').addEventListener('click', () => { $('lightbox').hidden = true; });
 
   // 下载
   $('btn-download').addEventListener('click', () => {

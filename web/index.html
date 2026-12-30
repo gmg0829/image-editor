@@ -17,6 +17,8 @@
     </div>
     <div class="actions">
       <button id="btn-upload" class="btn btn-primary">📁 上传图片</button>
+      <button id="btn-undo" class="btn" disabled title="撤销 (Ctrl+Z)">↩️ 撤销</button>
+      <button id="btn-redo" class="btn" disabled title="重做 (Ctrl+Y)">↪️ 重做</button>
       <button id="btn-download" class="btn" disabled>💾 下载</button>
       <button id="btn-reset" class="btn" disabled>🔄 重置</button>
     </div>
@@ -112,6 +114,12 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
+
+  <!-- 原图放大预览灯箱 -->
+  <div id="lightbox" class="lightbox" hidden>
+    <img id="lightbox-img" alt="原图预览" />
+    <button id="lightbox-close" class="lightbox-close" title="关闭 (Esc)">✕</button>
+  </div>
 
   <script type="module" src="main.js"></script>
 </body>
