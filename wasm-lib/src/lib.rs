@@ -1,4 +1,5 @@
 use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
+use std::collections::VecDeque;
 use std::io::Cursor;
 use wasm_bindgen::prelude::*;
 
@@ -243,6 +244,141 @@ fn build_mask(w: u32, h: u32, xs: &[u32], ys: &[u32], radius: u32) -> Vec<bool> 
         }
     }
     mask
+}
+
+// ─────────────────────────────────────────────────────────────
+// 换底（证件照换背景色）
+// 原理：采样背景色 → 从边界连通填充 → 软边缘替换成新底色
+// ─────────────────────────────────────────────────────────────
+
+/// 换背景色。`tolerance` 越大，越多颜色被判定为背景。
+/// 适用于证件照等纯色背景照片。
+#[wasm_bindgen]
+pub fn replace_background(bytes: &[u8], r: u8, g: u8, b: u8, tolerance: f32) -> Vec<u8> {
+    let img = match load_image(bytes) {
+        Some(i) => i,
+        None => return Vec::new(),
+    };
+    let bg = sample_background(&img);
+    let mask = flood_background(&img, &bg, tolerance);
+    let result = apply_new_background(&img, &mask, &bg, [r, g, b], tolerance);
+    encode_png(&result)
+}
+
+/// 从上方两角采样背景主色（取中位数，抗干扰）。
+/// 证件照下半部分通常是人像，所以只采上角。
+fn sample_background(img: &RgbaImage) -> [f32; 3] {
+    let (w, h) = img.dimensions();
+    let cw = (w / 10).max(1);
+    let ch = (h / 10).max(1);
+    let mut samples: Vec<[f32; 3]> = Vec::new();
+    for x0 in [0, w.saturating_sub(cw)] {
+        for dy in 0..ch {
+            for dx in 0..cw {
+                let p = img.get_pixel(x0 + dx, dy);
+                samples.push([p[0] as f32, p[1] as f32, p[2] as f32]);
+            }
+        }
+    }
+    let mid = samples.len() / 2;
+    let median = |c: usize| {
+        let mut v: Vec<f32> = samples.iter().map(|s| s[c]).collect();
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        v[mid]
+    };
+    [median(0), median(1), median(2)]
+}
+
+fn color_dist(p: &Rgba<u8>, bg: &[f32; 3]) -> f32 {
+    ((p[0] as f32 - bg[0]).powi(2) + (p[1] as f32 - bg[1]).powi(2) + (p[2] as f32 - bg[2]).powi(2))
+        .sqrt()
+}
+
+/// 从上边 + 左右边开始连通填充（BFS），标记与背景色相近的相连区域。
+/// 不从底边开始，避免误删与背景同色的衣服。
+fn flood_background(img: &RgbaImage, bg: &[f32; 3], tolerance: f32) -> Vec<bool> {
+    let (w, h) = img.dimensions();
+    let mut is_bg = vec![false; (w * h) as usize];
+    let mut queue: VecDeque<(u32, u32)> = VecDeque::new();
+
+    // 种子：上边
+    for x in 0..w {
+        if color_dist(img.get_pixel(x, 0), bg) < tolerance {
+            is_bg[x as usize] = true;
+            queue.push_back((x, 0));
+        }
+    }
+    // 种子：左右边
+    for y in 0..h {
+        for x in [0, w - 1] {
+            let idx = (y * w + x) as usize;
+            if !is_bg[idx] && color_dist(img.get_pixel(x, y), bg) < tolerance {
+                is_bg[idx] = true;
+                queue.push_back((x, y));
+            }
+        }
+    }
+
+    // BFS 连通填充
+    while let Some((x, y)) = queue.pop_front() {
+        for (dx, dy) in [(1i64, 0), (-1, 0), (0, 1), (0, -1)] {
+            let nx = x as i64 + dx;
+            let ny = y as i64 + dy;
+            if nx < 0 || ny < 0 || nx >= w as i64 || ny >= h as i64 {
+                continue;
+            }
+            let (nx, ny) = (nx as u32, ny as u32);
+            let idx = (ny * w + nx) as usize;
+            if !is_bg[idx] && color_dist(img.get_pixel(nx, ny), bg) < tolerance {
+                is_bg[idx] = true;
+                queue.push_back((nx, ny));
+            }
+        }
+    }
+    is_bg
+}
+
+/// 把背景区域替换成新底色，边缘按颜色距离做软过渡
+fn apply_new_background(
+    img: &RgbaImage,
+    mask: &[bool],
+    bg: &[f32; 3],
+    new_color: [u8; 3],
+    tolerance: f32,
+) -> RgbaImage {
+    let (w, h) = img.dimensions();
+    let mut out = img.clone();
+    for y in 0..h {
+        for x in 0..w {
+            if !mask[(y * w + x) as usize] {
+                continue;
+            }
+            let p = img.get_pixel(x, y);
+            let d = color_dist(p, bg);
+            // 越接近背景色越完全替换，边界处部分混合（软边缘）
+            let alpha = 1.0 - smoothstep(0.7 * tolerance, tolerance, d);
+            let blend = |orig: u8, new: u8| (orig as f32 * (1.0 - alpha) + new as f32 * alpha) as u8;
+            out.put_pixel(
+                x,
+                y,
+                Rgba([
+                    blend(p[0], new_color[0]),
+                    blend(p[1], new_color[1]),
+                    blend(p[2], new_color[2]),
+                    p[3],
+                ]),
+            );
+        }
+    }
+    out
+}
+
+fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    if edge1 <= edge0 {
+        return if x < edge0 { 0.0 } else { 1.0 };
+    }
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1023,6 +1159,28 @@ mod tests {
         // 角落点应保持红色
         let corner = result.get_pixel(0, 0);
         assert_eq!([corner[0], corner[1], corner[2]], [255, 0, 0]);
+    }
+
+    #[test]
+    fn test_replace_background() {
+        let mut img = RgbaImage::new(40, 40);
+        for (_, _, p) in img.enumerate_pixels_mut() {
+            *p = Rgba([255, 255, 255, 255]); // 白色背景
+        }
+        for y in 15..25 {
+            for x in 15..25 {
+                img.put_pixel(x, y, Rgba([200, 0, 0, 255])); // 中间红色方块（前景）
+            }
+        }
+        // 换成蓝色底
+        let out = replace_background(&make_single_png(&img), 0, 0, 255, 30.0);
+        let result = decode(&out);
+        // 角落（背景）应变蓝
+        let corner = result.get_pixel(0, 0);
+        assert_eq!([corner[0], corner[1], corner[2]], [0, 0, 255]);
+        // 中心（前景）应保持红
+        let center = result.get_pixel(20, 20);
+        assert_eq!([center[0], center[1], center[2]], [200, 0, 0]);
     }
 }
 

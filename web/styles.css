@@ -194,6 +194,27 @@ body {
   color: var(--accent);
   min-height: 16px;
 }
+
+/* 换底色块 */
+.bg-preset {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.bg-preset:hover { transform: scale(1.1); }
+.bg-preset.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.edit-opts input[type="color"] {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
 .meta { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 16px; }
 
 /* 工具栏 */

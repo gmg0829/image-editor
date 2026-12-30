@@ -1,5 +1,5 @@
 import init, {
-  apply_filter, crop, rotate, mosaic_region, brush,
+  apply_filter, crop, rotate, mosaic_region, brush, replace_background,
 } from './wasm/image_filters.js';
 
 // 滤镜定义：id 对应 Rust 端的 match 分支
@@ -35,6 +35,7 @@ const HINTS = {
   rotate: '拖动角度滑块预览，点「应用旋转」确认',
   mosaic: '在图上拖出要打码的区域，松手即打码',
   brush: '在图上涂抹，松手后对涂抹区域应用所选滤镜',
+  background: '选择底色和容差，点「换底」。适合纯色背景的证件照',
 };
 
 const state = {
@@ -147,6 +148,7 @@ function setMode(mode) {
 
   $('rotate-opts').hidden = mode !== 'rotate';
   $('brush-opts').hidden = mode !== 'brush';
+  $('bg-opts').hidden = mode !== 'background';
   $('edit-cancel').hidden = mode === null;
   $('edit-hint').textContent = HINTS[mode] || '';
 
@@ -430,6 +432,31 @@ async function main() {
   $('brush-radius').addEventListener('input', (e) => {
     state.brushRadius = parseInt(e.target.value, 10);
     $('brush-radius-value').textContent = state.brushRadius;
+  });
+
+  // 换底
+  document.querySelectorAll('.bg-preset').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rgb = btn.dataset.color.split(',').map(Number);
+      const hex = '#' + rgb.map((n) => n.toString(16).padStart(2, '0')).join('');
+      $('bg-color').value = hex;
+      document.querySelectorAll('.bg-preset').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+  $('bg-color').addEventListener('input', () => {
+    document.querySelectorAll('.bg-preset').forEach((b) => b.classList.remove('active'));
+  });
+  $('bg-tolerance').addEventListener('input', (e) => {
+    $('bg-tolerance-value').textContent = e.target.value;
+  });
+  $('bg-apply').addEventListener('click', async () => {
+    const hex = $('bg-color').value;
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const tolerance = parseInt($('bg-tolerance').value, 10);
+    const out = replace_background(getPreviewBytes(), r, g, b, tolerance);
+    await commitWorking(out);
   });
 
   // 取消编辑

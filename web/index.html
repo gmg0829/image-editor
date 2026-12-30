@@ -60,6 +60,7 @@
       <button class="edit-btn" data-mode="rotate">🔄 旋转</button>
       <button class="edit-btn" data-mode="mosaic">🕵️ 局部马赛克</button>
       <button class="edit-btn" data-mode="brush">🖌️ 画笔</button>
+      <button class="edit-btn" data-mode="background">🎭 换底</button>
 
       <div class="edit-opts" id="rotate-opts" hidden>
         <span>角度</span>
@@ -74,6 +75,19 @@
         <span>大小</span>
         <input type="range" id="brush-radius" min="2" max="120" value="20" />
         <span id="brush-radius-value" class="opt-value">20</span>
+      </div>
+
+      <div class="edit-opts" id="bg-opts" hidden>
+        <span>底色</span>
+        <button class="bg-preset" data-color="217,37,37" style="background:#d92525" title="红色"></button>
+        <button class="bg-preset" data-color="46,127,212" style="background:#2e7fd4" title="蓝色"></button>
+        <button class="bg-preset" data-color="255,255,255" style="background:#ffffff" title="白色"></button>
+        <button class="bg-preset" data-color="46,158,91" style="background:#2e9e5b" title="绿色"></button>
+        <input type="color" id="bg-color" value="#2e7fd4" title="自定义颜色" />
+        <span>容差</span>
+        <input type="range" id="bg-tolerance" min="5" max="120" value="40" />
+        <span id="bg-tolerance-value" class="opt-value">40</span>
+        <button id="bg-apply" class="btn btn-primary btn-sm">换底</button>
       </div>
 
       <button class="btn btn-sm" id="edit-cancel" hidden>取消编辑</button>
