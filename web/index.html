@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wasm 图片滤镜编辑器</title>
+  <title>图片滤镜工坊</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -11,8 +11,8 @@
     <div class="brand">
       <span class="logo">🎨</span>
       <div>
-        <h1>Wasm 图片滤镜编辑器</h1>
-        <p class="tagline">Rust 编译成 WebAssembly · 全部本地处理，图片不上传</p>
+        <h1>图片滤镜工坊</h1>
+        <p class="tagline">简单好用的图片处理工具 · 本地处理，隐私安全</p>
       </div>
     </div>
     <div class="actions">
@@ -29,7 +29,7 @@
     <div class="dz-inner">
       <div class="dz-icon">🖼️</div>
       <p>拖拽图片到这里，或 <span class="link" id="dz-click">点击选择</span></p>
-      <p class="dz-hint">支持 PNG / JPEG / GIF / WebP / BMP</p>
+      <p class="dz-hint">支持 JPG、PNG 等常见图片格式</p>
     </div>
     <input type="file" id="file-input" accept="image/*" hidden />
   </div>
@@ -38,7 +38,7 @@
   <main id="editor" class="editor" hidden>
     <div class="panels">
       <figure class="panel panel-main">
-        <figcaption>当前结果 <span id="filter-label" class="filter-label"></span></figcaption>
+        <figcaption>效果 <span id="filter-label" class="filter-label"></span></figcaption>
         <div class="img-wrap">
           <div class="stage" id="stage">
             <img id="img-filtered" alt="效果图" />
@@ -55,8 +55,8 @@
         <div id="info-filtered" class="meta"></div>
       </figure>
       <figure class="panel panel-ref">
-        <figcaption>原始图片</figcaption>
-        <div class="img-wrap"><img id="img-original" alt="原始图片" /></div>
+        <figcaption>原图</figcaption>
+        <div class="img-wrap"><img id="img-original" alt="原图" /></div>
         <div id="info-original" class="meta"></div>
       </figure>
     </div>
@@ -92,7 +92,7 @@
         <button class="bg-preset" data-color="255,255,255" style="background:#ffffff" title="白色"></button>
         <button class="bg-preset" data-color="46,158,91" style="background:#2e9e5b" title="绿色"></button>
         <input type="color" id="bg-color" value="#2e7fd4" title="自定义颜色" />
-        <span>容差</span>
+        <span>识别范围</span>
         <input type="range" id="bg-tolerance" min="5" max="120" value="40" />
         <span id="bg-tolerance-value" class="opt-value">40</span>
         <button id="bg-apply" class="btn btn-primary btn-sm">换底</button>
