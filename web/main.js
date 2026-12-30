@@ -75,6 +75,24 @@ function toast(msg) {
 }
 
 // ─────────────────────────────────────────────
+// 缩放 / 平移
+// ─────────────────────────────────────────────
+
+const zoomState = { z: 1, x: 0, y: 0, panning: false, startX: 0, startY: 0 };
+
+function applyZoom() {
+  const img = $('img-filtered');
+  img.style.transform = `translate(${zoomState.x}px, ${zoomState.y}px) scale(${zoomState.z})`;
+  $('zoom-value').textContent = Math.round(zoomState.z * 100) + '%';
+}
+function resetZoom() {
+  zoomState.z = 1;
+  zoomState.x = 0;
+  zoomState.y = 0;
+  applyZoom();
+}
+
+// ─────────────────────────────────────────────
 // 渲染
 // ─────────────────────────────────────────────
 
@@ -106,6 +124,7 @@ async function commitWorking(newBytes) {
   state.height = dims.h;
   state.current = 'none';
   setMode(null);
+  resetZoom();
   render();
 }
 
@@ -139,6 +158,7 @@ function toImageCoords(clientX, clientY) {
 
 function setMode(mode) {
   state.editMode = mode;
+  if (mode !== null) resetZoom(); // 编辑时复位缩放，保证坐标/选区对齐
   state.selStart = state.selEnd = null;
   state.strokes = [];
   state.painting = false;
@@ -315,6 +335,7 @@ async function loadFile(file) {
     $('btn-reset').disabled = false;
     setMode(null);
     selectFilter('none');
+    resetZoom();
   };
   img.src = state.originalUrl;
 }
@@ -327,10 +348,19 @@ function setupMouse() {
   const stage = $('stage');
 
   stage.addEventListener('mousedown', (e) => {
-    if (!state.editMode) return;
     e.preventDefault();
-    const p = toImageCoords(e.clientX, e.clientY);
 
+    // 非编辑模式：放大后可拖拽平移
+    if (!state.editMode) {
+      if (zoomState.z > 1.01) {
+        zoomState.panning = true;
+        zoomState.startX = e.clientX - zoomState.x;
+        zoomState.startY = e.clientY - zoomState.y;
+      }
+      return;
+    }
+
+    const p = toImageCoords(e.clientX, e.clientY);
     if (state.editMode === 'crop' || state.editMode === 'mosaic') {
       state.dragging = true;
       state.selStart = p;
@@ -344,6 +374,12 @@ function setupMouse() {
   });
 
   document.addEventListener('mousemove', (e) => {
+    if (zoomState.panning) {
+      zoomState.x = e.clientX - zoomState.startX;
+      zoomState.y = e.clientY - zoomState.startY;
+      applyZoom();
+      return;
+    }
     if (!state.editMode) return;
     const p = toImageCoords(e.clientX, e.clientY);
 
@@ -357,6 +393,10 @@ function setupMouse() {
   });
 
   document.addEventListener('mouseup', () => {
+    if (zoomState.panning) {
+      zoomState.panning = false;
+      return;
+    }
     if (state.dragging) {
       state.dragging = false;
       if (state.editMode === 'crop') commitCrop();
@@ -367,6 +407,17 @@ function setupMouse() {
       if (state.editMode === 'brush') commitBrush();
     }
   });
+
+  // 滚轮缩放
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    zoomState.z = clamp(zoomState.z * factor, 0.5, 8);
+    applyZoom();
+  }, { passive: false });
+
+  // 双击复位
+  stage.addEventListener('dblclick', () => resetZoom());
 }
 
 // ─────────────────────────────────────────────
@@ -461,6 +512,17 @@ async function main() {
 
   // 取消编辑
   $('edit-cancel').addEventListener('click', () => setMode(null));
+
+  // 缩放按钮
+  $('zoom-in').addEventListener('click', () => {
+    zoomState.z = clamp(zoomState.z * 1.25, 0.5, 8);
+    applyZoom();
+  });
+  $('zoom-out').addEventListener('click', () => {
+    zoomState.z = clamp(zoomState.z / 1.25, 0.5, 8);
+    applyZoom();
+  });
+  $('zoom-reset').addEventListener('click', resetZoom);
 
   // 重置
   $('btn-reset').addEventListener('click', () => {
