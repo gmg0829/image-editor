@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Wasm 图片滤镜编辑器",
+  "productName": "wasm-image-editor",
   "version": "0.1.0",
   "identifier": "com.example.image-editor",
   "build": {
